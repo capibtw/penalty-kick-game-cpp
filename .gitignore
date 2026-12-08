@@ -1,0 +1,9 @@
+out/
+build/
+.vs/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+penalty_game.exe
+match_history.txt
