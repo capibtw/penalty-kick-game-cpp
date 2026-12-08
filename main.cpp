@@ -1,9 +1,11 @@
+#include <algorithm>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <limits>
 #include <random>
 #include <string>
+#include <vector>
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -65,13 +67,51 @@ std::string describeZone(int zone) {
     return side + " сторона, " + height + " часть, " + part;
 }
 
+std::vector<int> goalkeeperCoverage(int goalkeeperZone) {
+    const int row = (goalkeeperZone - 1) / 6;
+    const int column = (goalkeeperZone - 1) % 6;
+    std::vector<int> zones;
+
+    zones.push_back(goalkeeperZone);
+    if (column > 0) {
+        zones.push_back(goalkeeperZone - 1);
+    }
+    if (column < 5) {
+        zones.push_back(goalkeeperZone + 1);
+    }
+    if (row > 0) {
+        zones.push_back(goalkeeperZone - 6);
+    }
+    if (row < 2) {
+        zones.push_back(goalkeeperZone + 6);
+    }
+
+    return zones;
+}
+
+std::string describeSave(int playerZone, int goalkeeperZone) {
+    if (playerZone == goalkeeperZone) {
+        return "телом";
+    }
+
+    const int playerRow = (playerZone - 1) / 6;
+    const int goalkeeperRow = (goalkeeperZone - 1) / 6;
+    if (playerRow == goalkeeperRow) {
+        return playerRow == 2 ? "ногой" : "рукой";
+    }
+
+    return "телом";
+}
+
 void showRules() {
     std::cout << "\nПравила игры\n";
     std::cout << "1. В матче выполняется пять ударов.\n";
     std::cout << "2. Перед каждым ударом выберите одну из 18 зон ворот.\n";
     std::cout << "3. Вратарь случайно выбирает зону для прыжка.\n";
-    std::cout << "4. Если зоны совпали, вратарь отбивает мяч. Иначе засчитывается гол.\n";
-    std::cout << "5. После матча результат сохраняется в файл match_history.txt.\n\n";
+    std::cout << "4. Вратарь закрывает выбранную зону и соседние зоны в пределах досягаемости.\n";
+    std::cout << "5. Он может дотянуться до мяча рукой, корпусом или ногой.\n";
+    std::cout << "6. Если удар попал в закрытую зону, это сейв; иначе засчитывается гол.\n";
+    std::cout << "7. После матча результат сохраняется в файл match_history.txt.\n\n";
 }
 
 void showHistory() {
@@ -119,14 +159,24 @@ void playMatch(std::mt19937& generator) {
         std::cout << "Удар " << shot << " из " << SHOTS_PER_MATCH << ".\n";
         const int playerZone = readNumber("Выберите зону (1-18): ", 1, ZONE_COUNT);
         const int goalkeeperZone = chooseZone(generator);
+        const std::vector<int> coveredZones = goalkeeperCoverage(goalkeeperZone);
 
         std::cout << "Вы выбрали зону " << playerZone << " (" << describeZone(playerZone) << ").\n";
         std::cout << "Вратарь прыгнул в зону " << goalkeeperZone << " ("
                   << describeZone(goalkeeperZone) << ").\n";
+        std::cout << "В пределах досягаемости вратаря зоны: ";
+        for (std::size_t index = 0; index < coveredZones.size(); ++index) {
+            if (index > 0) {
+                std::cout << ", ";
+            }
+            std::cout << coveredZones[index];
+        }
+        std::cout << ".\n";
 
-        if (playerZone == goalkeeperZone) {
+        if (std::find(coveredZones.begin(), coveredZones.end(), playerZone) != coveredZones.end()) {
             ++saves;
-            std::cout << "СЕЙВ! Вратарь отбил мяч.\n";
+            std::cout << "СЕЙВ! Вратарь отбил мяч "
+                      << describeSave(playerZone, goalkeeperZone) << ".\n";
         } else {
             ++goals;
             std::cout << "ГОЛ!\n";
